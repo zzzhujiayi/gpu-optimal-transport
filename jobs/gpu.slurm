@@ -36,16 +36,16 @@ python -m pytest -q tests
 mode="${1:-smoke}"
 case "$mode" in
   smoke)
-    python -u -m scripts.benchmark --sizes 64 128 --dims 2 32 --repeats 1 --distance-repeats 5 --output results/smoke
-    python -m scripts.plot_results --input results/smoke
+    python -u -m scripts.benchmark --sizes 64 128 --dims 2 32 --repeats 1 --distance-repeats 5 --output results/torch_cpu/smoke
+    python -m scripts.plot_results --input results/torch_cpu/smoke
     ;;
   full)
-    python -u -m scripts.benchmark --sizes 256 512 1024 2048 4096 --dims 2 32 --repeats 3 --output results
-    python -m scripts.plot_results --input results
+    python -u -m scripts.benchmark --sizes 256 512 1024 2048 4096 --dims 2 32 --repeats 3 --output results/torch_cpu
+    python -m scripts.plot_results --input results/torch_cpu
     ;;
   fp32)
-    python -u -m scripts.benchmark --sizes 256 512 1024 2048 4096 --dims 2 32 --repeats 3 --dtype float32 --tol 1e-7 --output results/fp32
-    python -m scripts.plot_results --input results/fp32
+    python -u -m scripts.benchmark --sizes 256 512 1024 2048 4096 --dims 2 32 --repeats 3 --dtype float32 --tol 1e-7 --output results/torch_cpu/fp32
+    python -m scripts.plot_results --input results/torch_cpu/fp32
     ;;
   *) echo "Usage: sbatch --account=YOUR_ACCOUNT jobs/gpu.slurm [smoke|full|fp32]" >&2; exit 2 ;;
 esac

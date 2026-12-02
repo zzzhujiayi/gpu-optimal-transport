@@ -1,5 +1,4 @@
-# Measured environment: Discovery job 15249158
-# Install torch from the cu126 wheel index; see RUN_DISCOVERY.md.
+# Discovery job 15273321; torch uses the cu126 wheel index.
 contourpy==1.3.3
 cycler==0.12.1
 filelock==4.2.4

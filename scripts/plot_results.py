@@ -9,9 +9,11 @@ import pandas as pd
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, default=Path("results"))
+    parser.add_argument("--input", type=Path, default=Path("results/torch_cpu"))
     args = parser.parse_args()
     data = pd.read_csv(args.input / "benchmark.csv")
+    if "torch_cpu" not in set(data.method):
+        raise RuntimeError("Expected torch_cpu baseline; do not use the old NumPy results.")
     # Failed/nonconverged solvers must not contribute to a claimed speedup.
     valid = data[(data.status == "ok") & data.converged.astype(str).str.lower().eq("true")]
     if valid.empty:
@@ -42,15 +44,15 @@ def main():
             plt.close(fig)
         pivot = group.groupby(["n", "method"]).end_to_end_seconds.median().unstack()
         fig, ax = plt.subplots(figsize=(6.5, 4))
-        if "numpy_cpu" in pivot:
+        if "torch_cpu" in pivot:
             for method in pivot.columns:
-                if method == "numpy_cpu":
+                if method == "torch_cpu":
                     continue
-                speedup = (pivot.numpy_cpu / pivot[method]).dropna()
+                speedup = (pivot.torch_cpu / pivot[method]).dropna()
                 ax.plot(speedup.index, speedup, "o-", label=method)
             if ax.lines:
                 ax.axhline(1, color="gray", linestyle="--")
-                ax.set(xlabel="Points per distribution (n)", ylabel="CPU / GPU end-to-end runtime",
+                ax.set(xlabel="Points per distribution (n)", ylabel="PyTorch CPU / GPU end-to-end runtime",
                        title=f"Speedup: d={dim}, {dtype}")
                 ax.set_xscale("log", base=2)
                 ax.legend()

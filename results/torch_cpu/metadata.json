@@ -20,13 +20,18 @@
     "seed": 42,
     "dtype": "float64",
     "cpu_only": false,
-    "output": "results"
+    "output": "results/torch_cpu"
   },
   "python": "3.11.9 (main, Jun  4 2024, 14:22:24) [GCC 13.3.0]",
   "numpy": "2.4.6",
   "platform": "Linux-4.18.0-553.126.1.el8_10.x86_64-x86_64-with-glibc2.28",
+  "torch": "2.6.0+cu126",
+  "cuda": "12.6",
+  "cpu_baseline": "PyTorch CPU, same solver as GPU, single-thread",
+  "torch_num_threads": 1,
+  "torch_num_interop_threads": 1,
   "cpu": "x86_64",
-  "slurm_job_id": "15249158",
+  "slurm_job_id": "15273321",
   "thread_environment": {
     "OMP_NUM_THREADS": "1",
     "OPENBLAS_NUM_THREADS": "1",
@@ -34,8 +39,6 @@
   },
   "timing": "runtime excludes preparation/transfers; end_to_end includes validation, input transfer and output copy; JIT and warmup excluded",
   "memory": "GPU peak allocated tensor MiB (not reserved memory or total device use); CPU memory not measured",
-  "torch": "2.6.0+cu126",
-  "cuda": "12.6",
   "gpu": "Tesla P100-PCIE-16GB",
   "gpu_memory_bytes": 17059545088,
   "tf32": false

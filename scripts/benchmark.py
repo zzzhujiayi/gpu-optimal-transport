@@ -9,7 +9,6 @@ import time
 from pathlib import Path
 
 import numpy as np
-from src.sinkhorn_cpu import sinkhorn_cpu
 from src.utils import generate_points
 
 
@@ -50,23 +49,30 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--dtype", choices=["float32", "float64"], default="float64")
     parser.add_argument("--cpu-only", action="store_true", help="explicit CPU-only development run")
-    parser.add_argument("--output", type=Path, default=Path("results"))
+    parser.add_argument("--output", type=Path, default=Path("results/torch_cpu"))
     args = parser.parse_args()
     if min(args.sizes + args.dims + [args.repeats, args.distance_repeats]) < 1:
         parser.error("sizes, dimensions and repeat counts must be positive")
+    import torch
+    from src.sinkhorn_gpu import sinkhorn_gpu
+    # Explicitly control PyTorch threads as well as the BLAS environment.
+    torch.set_num_threads(1)
+    torch.set_num_interop_threads(1)
     args.output.mkdir(parents=True, exist_ok=True)
     np_dtype = getattr(np, args.dtype)
-    methods = ["numpy_cpu"]
+    methods = ["torch_cpu"]
     metadata = {"arguments": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
                 "python": sys.version, "numpy": np.__version__, "platform": platform.platform(),
+                "torch": torch.__version__, "cuda": torch.version.cuda,
+                "cpu_baseline": "PyTorch CPU, same solver as GPU, single-thread",
+                "torch_num_threads": torch.get_num_threads(),
+                "torch_num_interop_threads": torch.get_num_interop_threads(),
                 "cpu": platform.processor(), "slurm_job_id": os.getenv("SLURM_JOB_ID"),
                 "thread_environment": {k: os.getenv(k) for k in
                                        ["OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"]},
                 "timing": "runtime excludes preparation/transfers; end_to_end includes validation, input transfer and output copy; JIT and warmup excluded",
                 "memory": "GPU peak allocated tensor MiB (not reserved memory or total device use); CPU memory not measured"}
     if not args.cpu_only:
-        import torch
-        from src.sinkhorn_gpu import sinkhorn_gpu
         from src.distance import load_extension
         if not torch.cuda.is_available():
             raise RuntimeError("CUDA required. Use --cpu-only only for development checks.")
@@ -98,9 +104,10 @@ def main():
                                     reg=args.reg, tol=args.tol, max_iter=args.max_iter, check_every=args.check_every,
                                     cost_matrix_mib=n * n * np.dtype(np_dtype).itemsize / 2**20)
                     try:
-                        if method == "numpy_cpu":
+                        if method == "torch_cpu":
                             def solve():
-                                return sinkhorn_cpu(*inputs, dtype=np_dtype, **common)
+                                return sinkhorn_gpu(*inputs, device="cpu", backend="torch",
+                                                    dtype=getattr(torch, args.dtype), **common)
                             event_seconds = ""
                         else:
                             def solve():
@@ -112,17 +119,17 @@ def main():
                         plan, info = solve()  # Full warmup, discarded.
                         del plan, info
                         for trial in range(args.repeats):
-                            if method != "numpy_cpu":
+                            if method != "torch_cpu":
                                 torch.cuda.synchronize()
                                 torch.cuda.reset_peak_memory_stats()
                             start = time.perf_counter()
                             plan, info = solve()
-                            if method != "numpy_cpu":
+                            if method != "torch_cpu":
                                 torch.cuda.synchronize()
                             total = time.perf_counter() - start
                             row = dict(row_base, repeat=trial, status="ok", end_to_end_seconds=total,
                                        distance_event_seconds=event_seconds,
-                                       gpu_peak_allocated_mib="" if method == "numpy_cpu" else torch.cuda.max_memory_allocated() / 2**20)
+                                       gpu_peak_allocated_mib="" if method == "torch_cpu" else torch.cuda.max_memory_allocated() / 2**20)
                             row.update({k: info[k] for k in ["runtime_seconds", "distance_seconds", "iterations",
                                                            "marginal_error", "converged", "transport_cost"]})
                             writer.writerow(row)

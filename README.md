@@ -2,49 +2,51 @@
 
 **CSCI 596 — Scientific Computing and Visualization, USC**
 
-CPU and GPU implementations of log-domain Sinkhorn, with naive and shared-memory
-tiled CUDA kernels for pairwise squared distances. Both kernels construct the
-cost matrix used by the GPU solver.
+CPU and GPU implementations of log-domain Sinkhorn using **PyTorch on both
+CPU and GPU**, with naive and shared-memory tiled CUDA kernels for pairwise squared
+distances. Both kernels construct the cost matrix used by the GPU solver.
+The CPU and standard GPU benchmarks call the same solver with different devices.
+NumPy is retained only as a numerical reference in the tests.
 
 ## Results
 
 Measured on **USC Discovery, NVIDIA Tesla P100 16 GB**, using float64 and a
-single-thread NumPy CPU baseline. Each number below is the median of three
+single-thread PyTorch CPU baseline. Each number below is the median of three
 end-to-end solves at **4,096 points per distribution**, including input transfer
 and transport-plan copy to the CPU. Compilation and warmup are excluded.
 
-| Dimension | Implementation | Runtime (s) | Speedup vs. NumPy |
+| Dimension | Implementation | Runtime (s) | Speedup vs. PyTorch CPU |
 | --- | --- | ---: | ---: |
-| 2 | NumPy CPU | 17.5570 | 1.0× |
-| 2 | PyTorch GPU | 0.1501 | 117.0× |
-| 2 | Naive CUDA + PyTorch | 0.1477 | 118.9× |
-| 2 | Tiled CUDA + PyTorch | 0.1478 | 118.8× |
-| 32 | NumPy CPU | 9.2014 | 1.0× |
-| 32 | PyTorch GPU | 0.1047 | 87.8× |
-| 32 | Naive CUDA + PyTorch | 0.1109 | 83.0× |
-| 32 | Tiled CUDA + PyTorch | 0.1030 | 89.4× |
+| 2 | PyTorch CPU | 7.4168 | 1.0× |
+| 2 | PyTorch GPU | 0.1468 | 50.5× |
+| 2 | Naive CUDA + PyTorch | 0.1451 | 51.1× |
+| 2 | Tiled CUDA + PyTorch | 0.1453 | 51.1× |
+| 32 | PyTorch CPU | 4.1225 | 1.0× |
+| 32 | PyTorch GPU | 0.1016 | 40.6× |
+| 32 | Naive CUDA + PyTorch | 0.1079 | 38.2× |
+| 32 | Tiled CUDA + PyTorch | 0.1003 | 41.1× |
 
-![End-to-end runtime for 2D inputs](results/figures/runtime_d2_float64.png)
+![End-to-end runtime for 2D inputs](results/torch_cpu/figures/runtime_d2_float64.png)
 
 **CUDA kernel comparison.** At n=4,096, the distance-only device timings were:
 
 | Dimension | PyTorch (ms) | Naive CUDA (ms) | Tiled CUDA (ms) |
 | --- | ---: | ---: | ---: |
-| 2 | 2.522 | 0.481 | 0.726 |
-| 32 | 2.618 | 8.816 | 1.133 |
+| 2 | 2.486 | 0.480 | 0.724 |
+| 32 | 2.582 | 8.816 | 1.132 |
 
-At d=32, tiled CUDA reduced distance time by **7.78× vs. naive** and **2.31× vs.
-PyTorch**. The full solver improved by only **7.2% vs. naive** and **1.7% vs.
+At d=32, tiled CUDA reduced distance time by **7.79× vs. naive** and **2.28× vs.
+PyTorch**. The full solver improved by only **7.0% vs. naive** and **1.3% vs.
 PyTorch**, consistent with most time being spent outside distance construction.
 At d=2, tiling was slower than the naive distance kernel; synchronization and
 shared-memory overhead are a plausible explanation. Full-solver timings for the
 GPU variants were close, so small differences should not be overinterpreted.
 
-![Distance-only device time for 32D inputs](results/figures/distance_d32_float64.png)
+![Distance-only device time for 32D inputs](results/torch_cpu/figures/distance_d32_float64.png)
 
 **Correctness and memory.** All **120 measured solves converged**, with maximum
 absolute marginal error below **4.26e-10**. The largest difference in reported
-transport cost across implementations for the same inputs was below **7e-18**.
+transport cost across implementations for the same inputs was below **5.6e-17**.
 The Discovery job also passed **11 tests and 34 subtests**, covering CPU/GPU plan
 agreement, rectangular inputs, float32/float64 kernels, tile boundaries, and a
 nondefault CUDA stream. Benchmark plan agreement at every size was not separately
@@ -55,13 +57,16 @@ and **634.4 MiB (d=32)** for all three GPU variants. Tiling did not reduce the
 solver's measured peak allocation. One float64 cost matrix alone occupies 128 MiB;
 the dense solver also needs other matrices and temporary tensors.
 
-![Marginal-error convergence for 2D inputs](results/figures/convergence_d2_float64.png)
+![Marginal-error convergence for 2D inputs](results/torch_cpu/figures/convergence_d2_float64.png)
 
-The four convergence curves overlap, indicating consistent numerical behavior across implementations.
+The four convergence curves overlap, indicating consistent numerical behavior
+across implementations. They show error versus iteration, not elapsed time.
 
 Raw trials, a median summary, convergence histories, environment information and
-all ten figures are in [results/](results/). Speedups are relative to this
-single-thread NumPy implementation, not an optimized multithreaded OT library.
+all ten figures are in [results/torch_cpu/](results/torch_cpu/). Speedups are relative
+to the single-thread PyTorch CPU implementation, not a multithreaded CPU baseline.
+Using the same framework controls the NumPy/PyTorch difference; CPU and GPU still
+use device-specific operator implementations.
 The study uses one random seed and synthetic uniform distributions. Different
 hardware, data and regularization may produce different results.
 
@@ -70,15 +75,16 @@ hardware, data and regularization may produce different results.
 For positive probability weights `a` and `b`, Sinkhorn solves the
 entropy-regularized optimal transport problem with squared-distance cost `C`:
 
-$$\min_{P\geq 0}\;\langle P,C\rangle+\varepsilon\sum_{ij}P_{ij}(\log P_{ij}-1),
-\qquad P\mathbf{1}=a,\;P^T\mathbf{1}=b.$$
+$$
+\min_{P \ge 0} \langle P,C\rangle + \varepsilon \sum_{i,j} P_{ij}(\log P_{ij}-1), \qquad P\mathbf{1}=a,\quad P^\top\mathbf{1}=b.
+$$
 
 CPU and GPU solvers use the same log-domain updates and stopping criterion.
 `transport_cost` reports `sum(P*C)`, the unregularized cost term.
 
 | Implementation | Cost matrix | Sinkhorn iterations |
 | --- | --- | --- |
-| NumPy CPU | NumPy matrix operations | NumPy logsumexp |
+| PyTorch CPU (one thread) | PyTorch matrix operations | PyTorch logsumexp |
 | PyTorch GPU | PyTorch matrix operations | PyTorch logsumexp |
 | Naive CUDA + PyTorch | One thread per point pair | PyTorch logsumexp |
 | Tiled CUDA + PyTorch | 16×16 output tiles; shared coordinate tiles | PyTorch logsumexp |
@@ -93,7 +99,7 @@ returned plan still require dense storage.
 See [RUN_DISCOVERY.md](RUN_DISCOVERY.md) for setup and single-line commands.
 The measured environment used **Python 3.11.9, NumPy 2.4.6, PyTorch 2.6.0+cu126,
 GCC 13.3.0 and CUDA toolkit 12.6.3**. Exact package versions are recorded in
-[requirements-discovery.txt](results/requirements-discovery.txt).
+[requirements-discovery.txt](results/torch_cpu/requirements-discovery.txt).
 
 Run from the project root, after installing CUDA-enabled PyTorch and dependencies:
 
@@ -115,10 +121,10 @@ On Discovery, the job script runs tests before benchmarks:
 sbatch --account=YOUR_ACCOUNT jobs/gpu.slurm full
 ```
 
-For a short GPU test, replace `full` with `smoke`. For CPU-only development:
+For a short GPU test, replace `full` with `smoke`. For CPU-only development (PyTorch is still required):
 
 ```bash
-python -m scripts.benchmark --cpu-only --sizes 32 64 --dims 2 --output results/smoke
+python -m scripts.benchmark --cpu-only --sizes 32 64 --dims 2 --output results/torch_cpu/smoke
 ```
 
 **Measurement settings:** n=256–4,096; d=2 and 32; float64; seed=42;
@@ -135,13 +141,14 @@ resident GPU inputs, three warmups and the median of 20 individually synchronize
 CUDA-event measurements. This event median is recorded in each solver-trial row;
 it is not three independent distance microbenchmarks. GPU memory is PyTorch's peak
 allocated tensor memory, excluding reserved cache, driver and extension memory.
-CPU memory is not measured. CPU BLAS uses one thread; TF32 is disabled.
+CPU memory is not measured. PyTorch CPU intra-op and inter-op thread counts are both explicitly set to one;
+BLAS thread limits are also one. These values are recorded in metadata. TF32 is disabled.
 Nonconverged or failed solves are excluded from runtime/speedup figures.
 
 ## Project files
 
 `src/`: solvers and CUDA loader · `cuda/`: custom kernels · `scripts/`: benchmarks
-and plots · `jobs/`: Slurm job · `tests/`: numerical checks · `results/`: measurements.
+and plots · `jobs/`: Slurm job · `tests/`: numerical checks · `results/torch_cpu/`: measurements.
 
 ## References
 

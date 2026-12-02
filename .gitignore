@@ -12,3 +12,4 @@ build/
 slurm-*.out
 *.log
 results/smoke/
+results/torch_cpu/smoke/
