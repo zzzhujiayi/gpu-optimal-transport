@@ -1,0 +1,42 @@
+{
+  "arguments": {
+    "sizes": [
+      256,
+      512,
+      1024,
+      2048,
+      4096
+    ],
+    "dims": [
+      2,
+      32
+    ],
+    "repeats": 3,
+    "distance_repeats": 20,
+    "max_iter": 1000,
+    "reg": 0.05,
+    "tol": 1e-09,
+    "check_every": 10,
+    "seed": 42,
+    "dtype": "float64",
+    "cpu_only": false,
+    "output": "results"
+  },
+  "python": "3.11.9 (main, Jun  4 2024, 14:22:24) [GCC 13.3.0]",
+  "numpy": "2.4.6",
+  "platform": "Linux-4.18.0-553.126.1.el8_10.x86_64-x86_64-with-glibc2.28",
+  "cpu": "x86_64",
+  "slurm_job_id": "15249158",
+  "thread_environment": {
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1"
+  },
+  "timing": "runtime excludes preparation/transfers; end_to_end includes validation, input transfer and output copy; JIT and warmup excluded",
+  "memory": "GPU peak allocated tensor MiB (not reserved memory or total device use); CPU memory not measured",
+  "torch": "2.6.0+cu126",
+  "cuda": "12.6",
+  "gpu": "Tesla P100-PCIE-16GB",
+  "gpu_memory_bytes": 17059545088,
+  "tf32": false
+}
