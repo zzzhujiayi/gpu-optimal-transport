@@ -57,6 +57,8 @@ the dense solver also needs other matrices and temporary tensors.
 
 ![Marginal-error convergence for 2D inputs](results/figures/convergence_d2_float64.png)
 
+The four convergence curves overlap, indicating consistent numerical behavior across implementations.
+
 Raw trials, a median summary, convergence histories, environment information and
 all ten figures are in [results/](results/). Speedups are relative to this
 single-thread NumPy implementation, not an optimized multithreaded OT library.
